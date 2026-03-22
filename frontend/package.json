@@ -1,0 +1,19 @@
+{
+  "name": "recruitio-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/vite-node16.mjs",
+    "build": "node scripts/vite-node16.mjs build",
+    "preview": "node scripts/vite-node16.mjs preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^4.5.5"
+  }
+}
