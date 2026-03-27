@@ -4778,6 +4778,22 @@ const PipelineView = memo(({ user }) => {
 /* ─────────────────────────────────────────────────────────────────────────────
    INTERVIEWS VIEW
 ───────────────────────────────────────────────────────────────────────────── */
+const normalizeInterview = (iv = {}) => {
+  const interviewerIds = Array.isArray(iv.interviewerIds)
+    ? iv.interviewerIds.filter(Boolean)
+    : iv.interviewerId
+      ? [iv.interviewerId]
+      : [];
+
+  return {
+    ...iv,
+    interviewerIds,
+  };
+};
+
+const normalizeInterviews = (rows) =>
+  (Array.isArray(rows) ? rows : []).map(normalizeInterview);
+
 const InterviewsView = memo(({ user }) => {
   const { show, ToastContainer } = useToast();
   const [ivs, setIvs] = useState([]);
@@ -4804,13 +4820,14 @@ const InterviewsView = memo(({ user }) => {
         db.getUsers(),
         db.getCandidates(),
       ]);
+      const normalized = normalizeInterviews(i);
       setIvs(
         user.role === "interviewer"
-          ? i.filter((x) => x.interviewerIds.includes(user.id))
-          : i,
+          ? normalized.filter((x) => x.interviewerIds.includes(user.id))
+          : normalized,
       );
-      setUsers(u);
-      setCands(c);
+      setUsers(Array.isArray(u) ? u : []);
+      setCands(Array.isArray(c) ? c : []);
       setLoading(false);
     })();
   }, [user.id, user.role]);
@@ -4983,7 +5000,7 @@ const InterviewsView = memo(({ user }) => {
                         style={{ color: C.textDim, fontSize: 10, marginTop: 3 }}
                       >
                         Interviewers:{" "}
-                        {iv.interviewerIds.map(getName).join(", ")}
+                        {(iv.interviewerIds || []).map(getName).join(", ")}
                       </div>
                       {iv.feedback && (
                         <div
@@ -5349,6 +5366,7 @@ const OffersView = memo(({ user }) => {
       id: uid(),
       ...newOffer,
       status: "Pending Approval",
+      interviewerId: interviewerIds[0] || null,
       sentAt: null,
       expires: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
       createdBy: user.id,
@@ -8989,14 +9007,15 @@ const MyInterviewsView = memo(({ user }) => {
         db.getCandidates(),
         db.getUsers(),
       ]);
-      setCands(c);
-      setAllUsers(u);
+      const normalized = normalizeInterviews(i);
+      setCands(Array.isArray(c) ? c : []);
+      setAllUsers(Array.isArray(u) ? u : []);
       // Find interviews where the candidate matches this user (by email/name)
-      const myC = c.filter(
+      const myC = (Array.isArray(c) ? c : []).filter(
         (x) => x.email === user.email || x.name === user.name,
       );
       const myCIds = myC.map((x) => x.id);
-      setIvs(i.filter((x) => myCIds.includes(x.candidateId)));
+      setIvs(normalized.filter((x) => myCIds.includes(x.candidateId)));
       setLoading(false);
     })();
   }, [user.id, user.role]);
@@ -9064,12 +9083,12 @@ const MyInterviewsView = memo(({ user }) => {
                     >
                       {iv.date} · {iv.time}
                     </div>
-                    {iv.interviewerIds.length > 0 && (
+                    {(iv.interviewerIds || []).length > 0 && (
                       <div
                         style={{ color: C.textDim, fontSize: 10, marginTop: 3 }}
                       >
                         Interviewers:{" "}
-                        {iv.interviewerIds.map(getUserName).join(", ")}
+                        {(iv.interviewerIds || []).map(getUserName).join(", ")}
                       </div>
                     )}
                     {iv.feedback && (
@@ -9399,14 +9418,14 @@ const JobBoardsPanel = memo(({ cfg, setCfg, setDirty }) => {
   const [testing, setTesting] = useState(null);
   const [testResult, setTestResult] = useState({});
 
-  const board = (key) => cfg.jobBoards[key] || {};
+  const board = (key) => cfg.jobBoards?.[key] || {};
 
   const setBoard = (key, field, val) => {
     setCfg((prev) => ({
       ...prev,
       jobBoards: {
-        ...prev.jobBoards,
-        [key]: { ...prev.jobBoards[key], [field]: val },
+        ...(prev.jobBoards || {}),
+        [key]: { ...(prev.jobBoards?.[key] || {}), [field]: val },
       },
     }));
     setDirty(true);
@@ -10015,6 +10034,118 @@ const SettingsSelect = memo(({ label, value, onChange, options, sublabel }) => (
   </div>
 ));
 
+const DEFAULT_SETTINGS = {
+  company: {
+    name: "",
+    industry: "",
+    size: "1–50",
+    website: "",
+    timezone: "UTC+0 (GMT)",
+    language: "English",
+  },
+  email: {
+    provider: "AWS SES",
+    fromAddress: "",
+    fromName: "",
+    replyTo: "",
+    connected: false,
+  },
+  jobBoards: {
+    linkedin: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+    indeed: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+    glassdoor: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+    angellist: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+    github: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+    dribbble: { enabled: false, apiKey: "", apiSecret: "", verified: false },
+  },
+  workflows: {
+    requisitionLevels: "1",
+    offerLevels: "1",
+    slaHours: "24",
+    autoRejectDays: "30",
+    interviewReminderHours: "24",
+  },
+  branding: {
+    primaryColor: "#f59e0b",
+    accentColor: "#3b82f6",
+    logoText: "RecruitIO",
+    tagline: "Enterprise Applicant Tracking System",
+  },
+  notifications: {
+    emailOnApply: true,
+    emailOnAdvance: true,
+    emailOnOffer: true,
+    slackIntegration: false,
+    slackWebhook: "",
+  },
+  communications: {},
+  comms: {
+    smtpHost: "",
+    smtpPort: "587",
+    smtpUser: "",
+    smtpPass: "",
+    smsEnabled: false,
+    twilioSid: "",
+    twilioToken: "",
+    twilioFrom: "",
+    callEnabled: false,
+    callProvider: "twilio",
+    reminderEnabled: false,
+    reminderHours: "24",
+    reminderEmail: true,
+    reminderSMS: false,
+  },
+};
+
+const normalizeSettings = (settings = {}) => {
+  const src = settings || {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...src,
+    company: { ...DEFAULT_SETTINGS.company, ...(src.company || {}) },
+    email: { ...DEFAULT_SETTINGS.email, ...(src.email || {}) },
+    workflows: { ...DEFAULT_SETTINGS.workflows, ...(src.workflows || {}) },
+    branding: { ...DEFAULT_SETTINGS.branding, ...(src.branding || {}) },
+    notifications: {
+      ...DEFAULT_SETTINGS.notifications,
+      ...(src.notifications || {}),
+    },
+    communications: {
+      ...DEFAULT_SETTINGS.communications,
+      ...(src.communications || {}),
+    },
+    comms: { ...DEFAULT_SETTINGS.comms, ...(src.comms || {}) },
+    jobBoards: {
+      ...DEFAULT_SETTINGS.jobBoards,
+      ...(src.jobBoards || {}),
+      linkedin: {
+        ...DEFAULT_SETTINGS.jobBoards.linkedin,
+        ...(src.jobBoards?.linkedin || {}),
+      },
+      indeed: {
+        ...DEFAULT_SETTINGS.jobBoards.indeed,
+        ...(src.jobBoards?.indeed || {}),
+      },
+      glassdoor: {
+        ...DEFAULT_SETTINGS.jobBoards.glassdoor,
+        ...(src.jobBoards?.glassdoor || {}),
+      },
+      angellist: {
+        ...DEFAULT_SETTINGS.jobBoards.angellist,
+        ...(src.jobBoards?.angellist || {}),
+      },
+      github: {
+        ...DEFAULT_SETTINGS.jobBoards.github,
+        ...(src.jobBoards?.github || {}),
+      },
+      dribbble: {
+        ...DEFAULT_SETTINGS.jobBoards.dribbble,
+        ...(src.jobBoards?.dribbble || {}),
+      },
+    },
+  };
+};
+
 const SettingsView = memo(({ user, onSettingsSaved }) => {
   const { show, ToastContainer } = useToast();
   const [cfg, setCfg] = useState(null);
@@ -10024,7 +10155,7 @@ const SettingsView = memo(({ user, onSettingsSaved }) => {
 
   useEffect(() => {
     db.getSettings().then((s) => {
-      setCfg(s);
+      setCfg(normalizeSettings(s));
     });
   }, []);
 
@@ -10038,7 +10169,7 @@ const SettingsView = memo(({ user, onSettingsSaved }) => {
 
   const save = async () => {
     setSaving(true);
-    await db.saveSettings(cfg);
+    await db.saveSettings(normalizeSettings(cfg));
     db.log(
       user.id,
       "UPDATE",
@@ -10056,7 +10187,7 @@ const SettingsView = memo(({ user, onSettingsSaved }) => {
 
   const discard = () => {
     db.getSettings().then((s) => {
-      setCfg(s);
+      setCfg(normalizeSettings(s));
       setDirty(false);
       show("Changes discarded", C.primary);
     });
